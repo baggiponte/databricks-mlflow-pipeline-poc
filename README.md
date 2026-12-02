@@ -50,7 +50,8 @@ flowchart LR
 | Percorso | Contenuto |
 |---|---|
 | [databricks.yml](databricks.yml) | bundle, variabili, target `free` |
-| [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`), parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
+| [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) con dipendenze lette da `requirements/*.txt` via `-r ${workspace.file_path}/...`, parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
+| [requirements/](requirements) | `base.txt` (mlflow) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |
 | [resources/experiment.yml](resources/experiment.yml) | experiment MLflow |
 | [resources/dashboard.yml](resources/dashboard.yml) | dashboard AI/BI (`dataset_catalog`/`dataset_schema` iniettati dal bundle) |
 | [src/common.py](src/common.py) | args, setup MLflow, tag, lineage Delta, workaround serverless |
@@ -158,12 +159,13 @@ Gli schemi `system.{access, ai, ai_gateway, billing, compute, information_schema
 | Problema | Workaround |
 |---|---|
 | Solo serverless, nessun cluster classico/GPU/ML Runtime | job serverless con `environments` (env v6, Python 3.12) |
-| `torch` **non** preinstallato nell'env CPU v6 (la doc elenca torch, ma non è importabile nell'env CPU) | dipendenza `torch==2.8.0` in un environment dedicato (`torch`) usato solo da train/inference |
+| `torch` **non** preinstallato nell'env CPU v6 (la doc elenca torch, ma non è importabile nell'env CPU) | `torch==2.8.0` in [requirements/train.txt](requirements/train.txt), usato dall'environment dedicato (`torch`) solo per train/inference |
 | Serverless gira su **aarch64**: wheel CPU x86 rifiutata; i marker `; platform_machine == …` non vengono rispettati | `torch` da PyPI: su aarch64 è già CPU-only (~100 MB) |
 | `__file__` non definito negli `spark_python_task` serverless (eseguiti via `exec`) | `inspect.currentframe().f_code.co_filename` per aggiungere `src/` a `sys.path` |
 | `mlflow.pytorch.log_model` a volte fallisce con `PermissionError /tmp/repl_tmp_data/...` | patch difensiva di `mlflow.utils.file_utils._get_tmp_dir` (fallback al tempdir standard) + retry automatico del task |
 | Trace persi: l'export asincrono non fa in tempo prima dell'uscita del processo | `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING=false` |
 | Profiling dataset Spark in `log_input` fallisce (RDD non supportati su serverless) | solo warning; nome/versione/digest della tabella vengono comunque registrati |
+| Dipendenze inline nello YAML / wheel da buildare | `environments[].spec.dependencies: ["-r ${workspace.file_path}/requirements/<file>.txt"]`: il bundle sincronizza i file, il serverless risolve anche `-r` annidati |
 | System tables vuote | telemetria scritta dal job in Delta |
 | Quote giornaliere / warehouse 2X-Small | dati piccoli (135k righe, 15k da scorare); ~6 min per run |
 

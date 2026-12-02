@@ -20,15 +20,12 @@ resources:
           spec:
             environment_version: "6"
             dependencies:
-              - mlflow>=3.5,<4
-        # torch is NOT preinstalled on serverless CPU env 6. Free Edition serverless runs on aarch64,
-        # where PyPI torch wheels are CPU-only (~100MB). Env-marker / x86 CPU-wheel URLs are rejected.
+              - -r ${workspace.file_path}/requirements/base.txt
         - environment_key: torch
           spec:
             environment_version: "6"
             dependencies:
-              - mlflow>=3.5,<4
-              - torch==2.8.0
+              - -r ${workspace.file_path}/requirements/train.txt
 
       tasks:
         - task_key: build_dataset
