@@ -53,7 +53,7 @@ flowchart LR
 | [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) con dipendenze lette da `requirements/*.txt` via `-r ${workspace.file_path}/...`, parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
 | [configs/experiments/](configs/experiments) | configurazioni versionate degli esperimenti (`baseline.yaml`, `fast.yaml`), vedi [Configurazione degli esperimenti](#configurazione-degli-esperimenti) |
 | [src/config.py](src/config.py) | modelli pydantic della config (`data`, `model`, `train`) + caricamento YAML/override CLI con pydantic-settings |
-| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | ambiente locale uv (test, ruff, diagnostica) bloccato; non è un package. Le dipendenze runtime ricalcano `requirements/base.txt`, che resta la fonte per il serverless |
+| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | ambiente locale uv (test, ruff, diagnostica) bloccato; non è un package. Le dipendenze runtime ricalcano `requirements/base.txt` (gruppo `train`: torch come `requirements/train.txt`; `databricks-connect` fornisce `pyspark` in locale), che resta la fonte per il serverless |
 | [tests/](tests) | test pytest locali del caricamento config |
 | [.github/workflows/train-on-merge.yml](.github/workflows/train-on-merge.yml) | CI: deploy + run per ogni config cambiata su `main` (disabilitata finché non si configurano i secret) |
 | [requirements/](requirements) | `base.txt` (mlflow, pydantic-settings) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |

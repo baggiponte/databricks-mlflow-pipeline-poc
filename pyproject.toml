@@ -13,12 +13,17 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "databricks-connect>=17.3,<18",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "tabulate>=0.10.0",
 ]
+train = [
+    "torch==2.8.0",
+]
 
 [tool.uv]
+default-groups = ["dev", "train"]
 # Not a package: src/*.py are standalone spark_python_task scripts.
 package = false
 
