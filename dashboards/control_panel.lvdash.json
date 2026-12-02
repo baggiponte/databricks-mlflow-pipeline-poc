@@ -1,0 +1,411 @@
+{
+  "datasets": [
+    {
+      "name": "task_timings",
+      "displayName": "task_timings",
+      "queryLines": [
+        "SELECT job_run_id, run_start, task_key, wall_s, setup_s, execution_s, queue_s\n",
+        "FROM task_timings WHERE state = 'SUCCESS'\n"
+      ]
+    },
+    {
+      "name": "step_timings",
+      "displayName": "step_timings",
+      "queryLines": [
+        "SELECT s.job_run_id, t.run_start, concat(s.task_key, ' / ', s.span_name) AS step, s.duration_s\n",
+        "FROM step_timings s\n",
+        "JOIN (SELECT DISTINCT job_run_id, run_start FROM task_timings) t USING (job_run_id)\n",
+        "WHERE s.depth = 1\n"
+      ]
+    },
+    {
+      "name": "step_timings_last",
+      "displayName": "step_timings_last",
+      "queryLines": [
+        "SELECT concat(task_key, ' / ', span_name) AS step, duration_s\n",
+        "FROM step_timings\n",
+        "WHERE depth = 1 AND job_run_id = (SELECT max_by(job_run_id, run_start) FROM task_timings)\n"
+      ]
+    },
+    {
+      "name": "quality",
+      "displayName": "quality",
+      "queryLines": [
+        "SELECT m.job_run_id, t.run_start, concat(m.task_key, ' ', m.metric) AS series, m.value\n",
+        "FROM run_metrics m\n",
+        "JOIN (SELECT DISTINCT job_run_id, run_start FROM task_timings) t USING (job_run_id)\n",
+        "WHERE m.metric IN ('best_val_mean_pr_auc', 'test_mean_pr_auc', 'test_macro_f1')\n"
+      ]
+    },
+    {
+      "name": "runs_kpi",
+      "displayName": "runs_kpi",
+      "queryLines": [
+        "SELECT count(DISTINCT job_run_id) AS runs,\n",
+        "round(avg(run_wall_s), 1) AS avg_critical_path_s\n",
+        "FROM (SELECT job_run_id,\n",
+        "(unix_millis(max(end_time)) - unix_millis(min(start_time))) / 1000 AS run_wall_s\n",
+        "FROM task_timings WHERE state = 'SUCCESS' GROUP BY job_run_id)\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "control_panel",
+      "displayName": "Control panel",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Propensity PoC \u2014 control panel\n",
+                "Durate dei task del job (Jobs API), durate degli step (span MLflow Tracing) e metriche MLflow. ",
+                "Sorgente: tabelle Delta `task_timings`, `step_timings`, `run_metrics` scritte dal task `collect_telemetry`."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_runs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs_kpi",
+                  "fields": [
+                    {
+                      "name": "runs",
+                      "expression": "SUM(`runs`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "runs",
+                  "displayName": "Job runs riusciti"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Job runs"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_wall",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs_kpi",
+                  "fields": [
+                    {
+                      "name": "avg_critical_path_s",
+                      "expression": "AVG(`avg_critical_path_s`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg_critical_path_s",
+                  "displayName": "s"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Durata media run (s)"
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "task_durations",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "task_timings",
+                  "fields": [
+                    {
+                      "name": "job_run_id",
+                      "expression": "`job_run_id`"
+                    },
+                    {
+                      "name": "task_key",
+                      "expression": "`task_key`"
+                    },
+                    {
+                      "name": "sum(wall_s)",
+                      "expression": "SUM(`wall_s`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "job_run_id",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Job run"
+                },
+                "y": {
+                  "fieldName": "sum(wall_s)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Durata task (s)"
+                },
+                "color": {
+                  "fieldName": "task_key",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Task"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Durata per task, per job run (stacked)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "last_run_steps",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "step_timings_last",
+                  "fields": [
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "sum(duration_s)",
+                      "expression": "SUM(`duration_s`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "y": {
+                  "fieldName": "step",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Step (task / span)",
+                  "sort": {
+                    "by": "x-reversed"
+                  }
+                },
+                "x": {
+                  "fieldName": "sum(duration_s)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Durata (s)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ultimo run: durata degli step (span MLflow)"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 11
+          }
+        },
+        {
+          "widget": {
+            "name": "step_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "step_timings",
+                  "fields": [
+                    {
+                      "name": "run_start",
+                      "expression": "`run_start`"
+                    },
+                    {
+                      "name": "step",
+                      "expression": "`step`"
+                    },
+                    {
+                      "name": "sum(duration_s)",
+                      "expression": "SUM(`duration_s`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "run_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Avvio run"
+                },
+                "y": {
+                  "fieldName": "sum(duration_s)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Durata (s)"
+                },
+                "color": {
+                  "fieldName": "step",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Step"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Trend durata step tra i run"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "quality_trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality",
+                  "fields": [
+                    {
+                      "name": "run_start",
+                      "expression": "`run_start`"
+                    },
+                    {
+                      "name": "series",
+                      "expression": "`series`"
+                    },
+                    {
+                      "name": "avg(value)",
+                      "expression": "AVG(`value`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "run_start",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Avvio run"
+                },
+                "y": {
+                  "fieldName": "avg(value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Valore"
+                },
+                "color": {
+                  "fieldName": "series",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Metrica"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Metriche MLflow (PR-AUC / F1) tra i run"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 7
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ]
+}

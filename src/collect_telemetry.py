@@ -62,7 +62,8 @@ def main():
     append(spark, tasks, args.fq("task_timings"), args.job_run_id)
 
     runs = mlflow.search_runs(experiment_names=[args.experiment],
-                              filter_string=f"tags.job_run_id = '{args.job_run_id}' and tags.level = 'task'")
+                              filter_string=f"tags.job_run_id = '{args.job_run_id}' and tags.level = 'task' "
+                                            "and attributes.status = 'FINISHED'")
     run_ids = dict(zip(runs["tags.task_key"], runs["run_id"]))
     metric_cols = [c for c in runs.columns if c.startswith("metrics.")]
     metrics = runs.melt(id_vars=["run_id", "tags.task_key", "start_time"], value_vars=metric_cols,

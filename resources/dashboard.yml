@@ -1,0 +1,8 @@
+resources:
+  dashboards:
+    propensity_poc_control_panel:
+      display_name: Propensity PoC - control panel
+      file_path: ../dashboards/control_panel.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.schema}
