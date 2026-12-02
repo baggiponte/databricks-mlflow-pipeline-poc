@@ -64,7 +64,7 @@ flowchart LR
 ## Comandi
 
 ```bash
-cd free-tier-poc
+git clone git@github.com:baggiponte/databricks-mlflow-pipeline-poc.git && cd databricks-mlflow-pipeline-poc
 databricks bundle validate -t free -p free
 databricks bundle deploy   -t free -p free
 databricks bundle run propensity_poc_training -t free -p free                              # con step lento
@@ -103,6 +103,7 @@ traces = mlflow.search_traces(run_id=runs.run_id[0], return_type="list")   # spa
 
 ## Risultati (2 dicembre 2026)
 
+- Repository: <https://github.com/baggiponte/databricks-mlflow-pipeline-poc> (privato)
 - Job: <https://dbc-06c4ea3d-2f02.cloud.databricks.com/jobs/439721275373246>
 - Experiment: <https://dbc-06c4ea3d-2f02.cloud.databricks.com/ml/experiments/7404746392509>
 - Dashboard: <https://dbc-06c4ea3d-2f02.cloud.databricks.com/dashboardsv3/01f1ee61299a1969ba35d49031aed248/published?w=7474644469171905>
