@@ -1,0 +1,102 @@
+resources:
+  jobs:
+    propensity_poc_training:
+      name: propensity_poc_training
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: experiment
+          default: ${resources.experiments.propensity_poc.name}
+        - name: slow_features
+          default: ${var.slow_features}
+        - name: git_commit
+          default: ${bundle.git.commit}
+
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "6"
+            dependencies:
+              - mlflow>=3.5,<4
+
+      tasks:
+        - task_key: build_dataset
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/build_dataset.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --experiment={{job.parameters.experiment}}
+              - --git-commit={{job.parameters.git_commit}}
+              - --job-id={{job.id}}
+              - --job-run-id={{job.run_id}}
+              - --task-key={{task.name}}
+              - --slow-features={{job.parameters.slow_features}}
+
+        - task_key: train_macro
+          depends_on: [{task_key: build_dataset}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/train.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --experiment={{job.parameters.experiment}}
+              - --git-commit={{job.parameters.git_commit}}
+              - --job-id={{job.id}}
+              - --job-run-id={{job.run_id}}
+              - --task-key={{task.name}}
+              - --parent-run-id={{tasks.build_dataset.values.parent_run_id}}
+              - --target-group=macro
+
+        - task_key: train_sub
+          depends_on: [{task_key: build_dataset}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/train.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --experiment={{job.parameters.experiment}}
+              - --git-commit={{job.parameters.git_commit}}
+              - --job-id={{job.id}}
+              - --job-run-id={{job.run_id}}
+              - --task-key={{task.name}}
+              - --parent-run-id={{tasks.build_dataset.values.parent_run_id}}
+              - --target-group=sub
+
+        - task_key: inference
+          depends_on: [{task_key: train_macro}, {task_key: train_sub}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/inference.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --experiment={{job.parameters.experiment}}
+              - --git-commit={{job.parameters.git_commit}}
+              - --job-id={{job.id}}
+              - --job-run-id={{job.run_id}}
+              - --task-key={{task.name}}
+              - --parent-run-id={{tasks.build_dataset.values.parent_run_id}}
+              - --macro-run-id={{tasks.train_macro.values.mlflow_run_id}}
+              - --sub-run-id={{tasks.train_sub.values.mlflow_run_id}}
+
+        - task_key: collect_telemetry
+          depends_on: [{task_key: inference}]
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/collect_telemetry.py
+            parameters:
+              - --catalog={{job.parameters.catalog}}
+              - --schema={{job.parameters.schema}}
+              - --experiment={{job.parameters.experiment}}
+              - --git-commit={{job.parameters.git_commit}}
+              - --job-id={{job.id}}
+              - --job-run-id={{job.run_id}}
+              - --task-key={{task.name}}
+              - --parent-run-id={{tasks.build_dataset.values.parent_run_id}}

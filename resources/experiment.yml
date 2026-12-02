@@ -1,0 +1,4 @@
+resources:
+  experiments:
+    propensity_poc:
+      name: /Users/${workspace.current_user.userName}/propensity_poc
