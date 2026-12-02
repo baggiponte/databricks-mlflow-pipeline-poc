@@ -31,6 +31,9 @@ jobs:
 
       - uses: databricks/setup-cli@main
 
+      # The bundle builds the wheel with `uv build`.
+      - uses: astral-sh/setup-uv@v7
+
       # The `free` target pins `profile: free`: create it from the secrets (kept out of later steps' env).
       - name: Write Databricks profile
         env:

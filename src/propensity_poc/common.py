@@ -7,7 +7,7 @@ import os
 
 import mlflow
 
-from config import ExperimentConfig
+from propensity_poc.config import ExperimentConfig
 
 EMB_DIM = 64
 N_FLAGS = 10

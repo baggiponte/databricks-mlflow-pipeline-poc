@@ -23,18 +23,19 @@ resources:
           spec:
             environment_version: "6"
             dependencies:
-              - -r ${workspace.file_path}/requirements/base.txt
+              - ../dist/*.whl
         - environment_key: torch
           spec:
             environment_version: "6"
             dependencies:
-              - -r ${workspace.file_path}/requirements/train.txt
+              - ../dist/*.whl[train]
 
       tasks:
         - task_key: build_dataset
           environment_key: default
-          spark_python_task:
-            python_file: ../src/build_dataset.py
+          python_wheel_task:
+            package_name: propensity_poc
+            entry_point: build_dataset
             parameters:
               - --catalog={{job.parameters.catalog}}
               - --schema={{job.parameters.schema}}
@@ -49,8 +50,9 @@ resources:
         - task_key: train_macro
           depends_on: [{task_key: build_dataset}]
           environment_key: torch
-          spark_python_task:
-            python_file: ../src/train.py
+          python_wheel_task:
+            package_name: propensity_poc
+            entry_point: train
             parameters:
               - --catalog={{job.parameters.catalog}}
               - --schema={{job.parameters.schema}}
@@ -67,8 +69,9 @@ resources:
         - task_key: train_sub
           depends_on: [{task_key: build_dataset}]
           environment_key: torch
-          spark_python_task:
-            python_file: ../src/train.py
+          python_wheel_task:
+            package_name: propensity_poc
+            entry_point: train
             parameters:
               - --catalog={{job.parameters.catalog}}
               - --schema={{job.parameters.schema}}
@@ -85,8 +88,9 @@ resources:
         - task_key: inference
           depends_on: [{task_key: train_macro}, {task_key: train_sub}]
           environment_key: torch
-          spark_python_task:
-            python_file: ../src/inference.py
+          python_wheel_task:
+            package_name: propensity_poc
+            entry_point: inference
             parameters:
               - --catalog={{job.parameters.catalog}}
               - --schema={{job.parameters.schema}}
@@ -104,8 +108,9 @@ resources:
         - task_key: collect_telemetry
           depends_on: [{task_key: inference}]
           environment_key: default
-          spark_python_task:
-            python_file: ../src/collect_telemetry.py
+          python_wheel_task:
+            package_name: propensity_poc
+            entry_point: collect_telemetry
             parameters:
               - --catalog={{job.parameters.catalog}}
               - --schema={{job.parameters.schema}}

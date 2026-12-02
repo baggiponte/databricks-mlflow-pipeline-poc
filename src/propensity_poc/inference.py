@@ -1,18 +1,11 @@
 """Step 3: load BOTH models by explicit MLflow run id (from upstream task values) and score a monthly table."""
 
-import inspect
-import os
-import sys
-
-# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
-sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
-
 import mlflow
 import numpy as np
 import pandas as pd
 import torch
 
-from common import (
+from propensity_poc.common import (
     FEATURE_COLS,
     TARGETS,
     log_config,

@@ -1,12 +1,7 @@
 """Step 2: train a multilabel MLP (macro or sub targets), calibrate, pick thresholds, evaluate."""
 
 import copy
-import inspect
 import os
-import sys
-
-# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
-sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
 
 import mlflow
 import numpy as np
@@ -21,7 +16,7 @@ from sklearn.metrics import (
 )
 from torch import nn
 
-from common import (
+from propensity_poc.common import (
     FEATURE_COLS,
     TARGETS,
     dbutils,

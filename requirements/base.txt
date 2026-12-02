@@ -1,2 +1,0 @@
-mlflow>=3.5,<4
-pydantic-settings[yaml]>=2.11,<3

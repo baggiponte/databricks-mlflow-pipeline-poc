@@ -50,20 +50,19 @@ flowchart LR
 | Percorso | Contenuto |
 |---|---|
 | [databricks.yml](databricks.yml) | bundle, variabili, target `free` |
-| [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) con dipendenze lette da `requirements/*.txt` via `-r ${workspace.file_path}/...`, parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
+| [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) task `python_wheel_task` (entry point del package) con la wheel buildata dal bundle come dipendenza (`../dist/*.whl`, `../dist/*.whl[train]`), parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
 | [configs/experiments/](configs/experiments) | configurazioni versionate degli esperimenti (`baseline.yaml`, `fast.yaml`), vedi [Configurazione degli esperimenti](#configurazione-degli-esperimenti) |
-| [src/config.py](src/config.py) | modelli pydantic della config (`data`, `model`, `train`) + caricamento YAML/override CLI con pydantic-settings |
-| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | ambiente locale uv (test, ruff, diagnostica) bloccato; non è un package. Le dipendenze runtime ricalcano `requirements/base.txt` (gruppo `train`: torch come `requirements/train.txt`; `databricks-connect` fornisce `pyspark` in locale), che resta la fonte per il serverless |
+| [src/propensity_poc/config.py](src/propensity_poc/config.py) | modelli pydantic della config (`data`, `model`, `train`) + caricamento YAML/override CLI con pydantic-settings |
+| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | package `propensity-poc`: unica fonte delle dipendenze (runtime, extra `train` con torch, gruppo dev con pytest/ruff/`databricks-connect` per avere `pyspark` in locale) ed entry point dei task. Il bundle builda la wheel (`artifacts` in [databricks.yml](databricks.yml), `uv build --wheel`, `dynamic_version` per non riusare environment serverless in cache) |
 | [tests/](tests) | test pytest locali del caricamento config |
 | [.github/workflows/train-on-merge.yml](.github/workflows/train-on-merge.yml) | CI: deploy + run per ogni config cambiata su `main` (disabilitata finché non si configurano i secret) |
-| [requirements/](requirements) | `base.txt` (mlflow, pydantic-settings) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |
 | [resources/experiment.yml](resources/experiment.yml) | experiment MLflow |
 | [resources/dashboard.yml](resources/dashboard.yml) | dashboard AI/BI (`dataset_catalog`/`dataset_schema` iniettati dal bundle) |
-| [src/common.py](src/common.py) | args, setup MLflow, tag, lineage Delta, workaround serverless |
-| [src/build_dataset.py](src/build_dataset.py) | dati sintetici + step **volutamente lento** (`iterrows` + `df.loc`) attivabile con `data.slow_features` |
-| [src/train.py](src/train.py) | MLP torch (2 hidden + dropout), BCE, best epoch per mean PR-AUC su validation, Platt per categoria, soglia F1 per categoria, test |
-| [src/inference.py](src/inference.py) | carica i modelli per **run ID esplicito** (task values), scrive `scores` |
-| [src/collect_telemetry.py](src/collect_telemetry.py) | Jobs API + `mlflow.search_runs` + `mlflow.search_traces` → tabelle Delta per la dashboard |
+| [src/propensity_poc/common.py](src/propensity_poc/common.py) | args, setup MLflow, tag, lineage Delta, workaround serverless |
+| [src/propensity_poc/build_dataset.py](src/propensity_poc/build_dataset.py) | dati sintetici + step **volutamente lento** (`iterrows` + `df.loc`) attivabile con `data.slow_features` |
+| [src/propensity_poc/train.py](src/propensity_poc/train.py) | MLP torch (2 hidden + dropout), BCE, best epoch per mean PR-AUC su validation, Platt per categoria, soglia F1 per categoria, test |
+| [src/propensity_poc/inference.py](src/propensity_poc/inference.py) | carica i modelli per **run ID esplicito** (task values), scrive `scores` |
+| [src/propensity_poc/collect_telemetry.py](src/propensity_poc/collect_telemetry.py) | Jobs API + `mlflow.search_runs` + `mlflow.search_traces` → tabelle Delta per la dashboard |
 | [scripts/agent_report.py](scripts/agent_report.py) | report locale per l'agente: durate task, run/metriche, top span, diff tra run |
 | [scripts/gen_dashboard.py](scripts/gen_dashboard.py) | genera `dashboards/control_panel.lvdash.json` |
 
@@ -87,7 +86,7 @@ uv run ruff format .     # formattazione
 ## Configurazione degli esperimenti
 
 Gli iperparametri non sono nel codice né nel pacchetto: ogni esperimento è un file YAML versionato in
-[configs/experiments/](configs/experiments), validato dai modelli pydantic in [src/config.py](src/config.py)
+[configs/experiments/](configs/experiments), validato dai modelli pydantic in [src/propensity_poc/config.py](src/propensity_poc/config.py)
 (sezioni `data`, `model`, `train`; chiavi sconosciute → errore, `extra="forbid"`). Niente OmegaConf/Hydra:
 solo `pydantic-settings` (`YamlConfigSettingsSource` + parsing CLI con flag annidati `--sezione.campo`).
 
@@ -133,7 +132,7 @@ mano con `workflow_dispatch`). È **disabilitato** finché non si impostano la v
 
 ## Loop per coding agent
 
-1. **Modifica** codice in `src/` (o iperparametri in `configs/experiments/*.yaml` / `--params overrides=...`).
+1. **Modifica** codice in `src/propensity_poc/` (o iperparametri in `configs/experiments/*.yaml` / `--params overrides=...`).
 2. **Deploy + run** (bloccante, ritorna l'esito e l'URL):
    `databricks bundle deploy -t free -p free && databricks bundle run propensity_poc_training -t free -p free`
 3. **Leggi tempi, metriche e span** dell'ultimo run:
@@ -214,13 +213,13 @@ Gli schemi `system.{access, ai, ai_gateway, billing, compute, information_schema
 | Problema | Workaround |
 |---|---|
 | Solo serverless, nessun cluster classico/GPU/ML Runtime | job serverless con `environments` (env v6, Python 3.12) |
-| `torch` **non** preinstallato nell'env CPU v6 (la doc elenca torch, ma non è importabile nell'env CPU) | `torch==2.8.0` in [requirements/train.txt](requirements/train.txt), usato dall'environment dedicato (`torch`) solo per train/inference |
+| `torch` **non** preinstallato nell'env CPU v6 (la doc elenca torch, ma non è importabile nell'env CPU) | extra `train` (`torch==2.8.0`) in [pyproject.toml](pyproject.toml), installato solo dall'environment `torch` (train/inference) via `../dist/*.whl[train]` |
 | Serverless gira su **aarch64**: wheel CPU x86 rifiutata; i marker `; platform_machine == …` non vengono rispettati | `torch` da PyPI: su aarch64 è già CPU-only (~100 MB) |
-| `__file__` non definito negli `spark_python_task` serverless (eseguiti via `exec`) | `inspect.currentframe().f_code.co_filename` per aggiungere `src/` a `sys.path` |
+| `spark_python_task` serverless esegue gli script via `exec` (`__file__` non definito, import tra file fragili) | package installabile + `python_wheel_task` con entry point: import normali, nessun hack su `sys.path` |
 | `mlflow.pytorch.log_model` a volte fallisce con `PermissionError /tmp/repl_tmp_data/...` | patch difensiva di `mlflow.utils.file_utils._get_tmp_dir` (fallback al tempdir standard) + retry automatico del task |
 | Trace persi: l'export asincrono non fa in tempo prima dell'uscita del processo | `MLFLOW_ENABLE_ASYNC_TRACE_LOGGING=false` |
 | Profiling dataset Spark in `log_input` fallisce (RDD non supportati su serverless) | solo warning; nome/versione/digest della tabella vengono comunque registrati |
-| Dipendenze inline nello YAML / wheel da buildare | `environments[].spec.dependencies: ["-r ${workspace.file_path}/requirements/<file>.txt"]`: il bundle sincronizza i file, il serverless risolve anche `-r` annidati |
+| Dipendenze inline nello YAML, duplicate tra locale e serverless | dipendenze solo in `pyproject.toml`: la wheel le porta con sé; il bundle riscrive `../dist/*.whl[extra]` nel path della wheel caricata. Versione dinamica obbligatoria, altrimenti il serverless riusa l'environment in cache con codice vecchio |
 | System tables vuote | telemetria scritta dal job in Delta |
 | Quote giornaliere / warehouse 2X-Small | dati piccoli (135k righe, 15k da scorare); ~6 min per run |
 

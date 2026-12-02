@@ -1,17 +1,10 @@
 """Step 4: persist job task timings, MLflow metrics and trace span durations to Delta (dashboard source)."""
 
-import inspect
-import os
-import sys
-
-# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
-sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
-
 import mlflow
 import pandas as pd
 from databricks.sdk import WorkspaceClient
 
-from common import parse_args, setup_mlflow, spark_session
+from propensity_poc.common import parse_args, setup_mlflow, spark_session
 
 
 def spans_frame(run_ids: dict[str, str]) -> pd.DataFrame:

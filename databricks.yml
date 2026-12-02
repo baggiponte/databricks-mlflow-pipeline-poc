@@ -1,6 +1,14 @@
 bundle:
   name: propensity_poc
 
+artifacts:
+  propensity_poc:
+    type: whl
+    build: uv build --wheel
+    path: .
+    # Timestamped version: serverless caches environments, a fixed 0.1.0 would keep running stale code.
+    dynamic_version: true
+
 include:
   - resources/*.yml
 

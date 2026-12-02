@@ -1,31 +1,40 @@
 [project]
-name = "databricks-mlflow-pipeline-poc"
+name = "propensity-poc"
 version = "0.1.0"
-description = "Local tooling (tests, diagnostics) for the Databricks MLflow pipeline PoC"
+description = "Propensity training pipeline PoC on Databricks serverless (MLflow 3)"
 readme = "README.md"
 # Serverless environment v6 runs Python 3.12.
 requires-python = ">=3.12,<3.13"
-# Keep in sync with requirements/base.txt (what the serverless tasks install).
+# Installed on serverless through the wheel built by the bundle (see databricks.yml artifacts).
 dependencies = [
     "mlflow>=3.5,<4",
     "pydantic-settings[yaml]>=2.11,<3",
 ]
 
+[project.optional-dependencies]
+# torch is NOT preinstalled on serverless CPU env 6. Free Edition serverless runs on aarch64,
+# where PyPI torch wheels are CPU-only (~100MB). Env-marker / x86 CPU-wheel URLs are rejected.
+train = ["torch==2.8.0"]
+
+# Entry points used by the python_wheel_task of each job task.
+[project.scripts]
+build_dataset = "propensity_poc.build_dataset:main"
+train = "propensity_poc.train:main"
+inference = "propensity_poc.inference:main"
+collect_telemetry = "propensity_poc.collect_telemetry:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
+    "propensity-poc[train]",
     "databricks-connect>=17.3,<18",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
     "tabulate>=0.10.0",
 ]
-train = [
-    "torch==2.8.0",
-]
-
-[tool.uv]
-default-groups = ["dev", "train"]
-# Not a package: src/*.py are standalone spark_python_task scripts.
-package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

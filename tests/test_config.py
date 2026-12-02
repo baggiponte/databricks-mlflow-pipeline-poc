@@ -1,12 +1,10 @@
-import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+from propensity_poc.config import ExperimentConfig
 
-from config import ExperimentConfig  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_yaml_only():

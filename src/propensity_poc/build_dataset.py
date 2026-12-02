@@ -1,18 +1,12 @@
 """Step 1: build synthetic monthly customer snapshots and split by month cohort into Delta tables."""
 
 import math
-import inspect
-import os
-import sys
-
-# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
-sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
 
 import mlflow
 import numpy as np
 import pandas as pd
 
-from common import (
+from propensity_poc.common import (
     EMB_DIM,
     MACRO,
     N_FLAGS,

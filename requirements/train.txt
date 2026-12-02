@@ -1,4 +1,0 @@
--r base.txt
-# torch is NOT preinstalled on serverless CPU env 6. Free Edition serverless runs on aarch64,
-# where PyPI torch wheels are CPU-only (~100MB). Env-marker / x86 CPU-wheel URLs are rejected.
-torch==2.8.0

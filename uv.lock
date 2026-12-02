@@ -342,42 +342,6 @@ wheels = [
 ]
 
 [[package]]
-name = "databricks-mlflow-pipeline-poc"
-version = "0.1.0"
-source = { virtual = "." }
-default-groups = ["dev", "train"]
-dependencies = [
-    { name = "mlflow" },
-    { name = "pydantic-settings", extra = ["yaml"] },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "databricks-connect" },
-    { name = "pytest" },
-    { name = "ruff" },
-    { name = "tabulate" },
-]
-train = [
-    { name = "torch" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "mlflow", specifier = ">=3.5,<4" },
-    { name = "pydantic-settings", extras = ["yaml"], specifier = ">=2.11,<3" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "databricks-connect", specifier = ">=17.3,<18" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "ruff", specifier = ">=0.17.6" },
-    { name = "tabulate", specifier = ">=0.10.0" },
-]
-train = [{ name = "torch", specifier = "==2.8.0" }]
-
-[[package]]
 name = "databricks-sdk"
 version = "0.171.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1255,6 +1219,46 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/58/7b/6e8ef26f6d510a7916064fec68d55fcbfbdf7eb01e377480d66a122152d8/propcache-0.5.4-cp312-cp312-win_amd64.whl", hash = "sha256:98914de2c4d7f0f9f4a8c6ea4bf05841f4175796941e3ef7d47eb718f22311fb", size = 46190, upload-time = "2026-09-16T00:14:49.99Z" },
     { url = "https://files.pythonhosted.org/packages/08/b9/72028c5b56ced97f456de6aefa79435ca64d7f77af78ea8cf3c76fc5195f/propcache-0.5.4-cp312-cp312-win_arm64.whl", hash = "sha256:8876b39961e33d912afe3c1bee18ee564fdad0206f873cc15d522756b7f50737", size = 43075, upload-time = "2026-09-16T00:14:51.155Z" },
     { url = "https://files.pythonhosted.org/packages/f5/cd/785c64ed382f3f04201870267b02783f63b4678c2acfddc177a3ebcc2727/propcache-0.5.4-py3-none-any.whl", hash = "sha256:62c60aec739ed00124573cce1178138fd690c7676352d67a37328c1cf51d7468", size = 16338, upload-time = "2026-09-16T00:17:13.106Z" },
+]
+
+[[package]]
+name = "propensity-poc"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "mlflow" },
+    { name = "pydantic-settings", extra = ["yaml"] },
+]
+
+[package.optional-dependencies]
+train = [
+    { name = "torch" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "databricks-connect" },
+    { name = "propensity-poc", extra = ["train"] },
+    { name = "pytest" },
+    { name = "ruff" },
+    { name = "tabulate" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mlflow", specifier = ">=3.5,<4" },
+    { name = "pydantic-settings", extras = ["yaml"], specifier = ">=2.11,<3" },
+    { name = "torch", marker = "extra == 'train'", specifier = "==2.8.0" },
+]
+provides-extras = ["train"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "databricks-connect", specifier = ">=17.3,<18" },
+    { name = "propensity-poc", extras = ["train"] },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "ruff", specifier = ">=0.17.6" },
+    { name = "tabulate", specifier = ">=0.10.0" },
 ]
 
 [[package]]
