@@ -16,11 +16,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, f1_score, precision_recall_curve
 from torch import nn
 
-from common import (FEATURE_COLS, TARGETS, dbutils, log_delta_input, parse_args, run_tags, setup_mlflow,
-                    spark_session)
-
-PARAMS = {"hidden_1": 128, "hidden_2": 64, "dropout": 0.2, "lr": 1e-3, "batch_size": 512, "epochs": 8,
-          "seed": 7}
+from common import (FEATURE_COLS, TARGETS, dbutils, log_config, log_delta_input, parse_args, run_tags,
+                    setup_mlflow, spark_session)
 
 
 class MLP(nn.Module):
@@ -47,15 +44,17 @@ def predict_logits(model: nn.Module, x: torch.Tensor) -> np.ndarray:
 def main():
     args = parse_args([("--target-group", {"required": True, "choices": list(TARGETS)})])
     labels = TARGETS[args.target_group]
+    hp, tr = args.cfg.model, args.cfg.train
     setup_mlflow(args)
     spark = spark_session()
-    torch.manual_seed(PARAMS["seed"])
+    torch.manual_seed(tr.seed)
     torch.set_num_threads(os.cpu_count() or 1)
 
     with mlflow.start_run(run_name=f"train_{args.target_group}-{args.job_run_id}", parent_run_id=args.parent_run_id,
                           tags=run_tags(args, level="task", target_group=args.target_group),
                           log_system_metrics=True) as run:
-        mlflow.log_params({**PARAMS, "target_group": args.target_group, "n_features": len(FEATURE_COLS),
+        log_config(args)
+        mlflow.log_params({"target_group": args.target_group, "n_features": len(FEATURE_COLS),
                            "n_labels": len(labels), "torch_version": torch.__version__,
                            "torch_threads": torch.get_num_threads()})
         with mlflow.start_span(f"train_{args.target_group}") as root:
@@ -72,14 +71,14 @@ def main():
                 X = {s: torch.tensor(d[FEATURE_COLS].to_numpy(dtype="float32")) for s, d in data.items()}
                 Y = {s: d[labels].to_numpy(dtype="float32") for s, d in data.items()}
                 train_ds = torch.utils.data.TensorDataset(X["train"], torch.tensor(Y["train"]))
-                loader = torch.utils.data.DataLoader(train_ds, batch_size=PARAMS["batch_size"], shuffle=True)
+                loader = torch.utils.data.DataLoader(train_ds, batch_size=tr.batch_size, shuffle=True)
 
-            model = MLP(len(FEATURE_COLS), len(labels), PARAMS["hidden_1"], PARAMS["hidden_2"], PARAMS["dropout"])
-            opt = torch.optim.Adam(model.parameters(), lr=PARAMS["lr"])
+            model = MLP(len(FEATURE_COLS), len(labels), hp.hidden_1, hp.hidden_2, hp.dropout)
+            opt = torch.optim.Adam(model.parameters(), lr=hp.lr)
             loss_fn = nn.BCEWithLogitsLoss()
             best = {"pr_auc": -1.0, "epoch": -1, "state": None}
 
-            for epoch in range(PARAMS["epochs"]):
+            for epoch in range(tr.epochs):
                 with mlflow.start_span(f"epoch_{epoch}", attributes={"epoch": epoch}) as es:
                     model.train()
                     total = 0.0

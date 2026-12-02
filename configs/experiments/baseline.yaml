@@ -1,0 +1,15 @@
+# Reproduces the original hard-coded PoC behaviour.
+name: baseline
+data:
+  n_customers: 15000
+  seed: 42
+  slow_features: true
+model:
+  hidden_1: 128
+  hidden_2: 64
+  dropout: 0.2
+  lr: 0.001
+train:
+  batch_size: 512
+  epochs: 8
+  seed: 7

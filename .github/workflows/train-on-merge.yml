@@ -1,0 +1,83 @@
+# On merge to main: deploy the bundle and run the training job once per added/modified experiment config.
+#
+# Disabled until configured. To enable:
+#   - repo variable DATABRICKS_CI_ENABLED=true
+#   - secrets DATABRICKS_HOST + DATABRICKS_TOKEN (PAT), or
+#     DATABRICKS_HOST + DATABRICKS_CLIENT_ID + DATABRICKS_CLIENT_SECRET (OAuth service principal, preferred)
+name: train-on-merge
+
+on:
+  push:
+    branches: [main]
+    paths: ["configs/experiments/*.yaml"]
+  workflow_dispatch:
+    inputs:
+      config:
+        description: Experiment config to run (e.g. configs/experiments/baseline.yaml)
+        required: true
+
+concurrency:
+  group: databricks-bundle
+  cancel-in-progress: false
+
+jobs:
+  train:
+    if: vars.DATABRICKS_CI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: databricks/setup-cli@main
+
+      # The `free` target pins `profile: free`: create it from the secrets (kept out of later steps' env).
+      - name: Write Databricks profile
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: |
+          {
+            echo "[free]"
+            echo "host = $DATABRICKS_HOST"
+            if [ -n "$DATABRICKS_CLIENT_ID" ]; then
+              echo "client_id = $DATABRICKS_CLIENT_ID"
+              echo "client_secret = $DATABRICKS_CLIENT_SECRET"
+            else
+              echo "token = $DATABRICKS_TOKEN"
+            fi
+          } > ~/.databrickscfg
+
+      - name: Detect changed experiment configs
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          INPUT_CONFIG: ${{ inputs.config }}
+        run: |
+          if [ -n "$INPUT_CONFIG" ]; then
+            configs="$INPUT_CONFIG"
+          else
+            configs=$(git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- 'configs/experiments/*.yaml')
+          fi
+          echo "$configs"
+          { echo "configs<<EOF"; echo "$configs"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+
+      - name: Deploy bundle
+        if: steps.changed.outputs.configs != ''
+        run: databricks bundle deploy -t free
+
+      - name: Run training for each config
+        if: steps.changed.outputs.configs != ''
+        env:
+          CONFIGS: ${{ steps.changed.outputs.configs }}
+        run: |
+          status=0
+          while IFS= read -r cfg; do
+            [ -z "$cfg" ] && continue
+            echo "::group::$cfg"
+            databricks bundle run propensity_poc_training -t free --params "config=$cfg" || status=1
+            echo "::endgroup::"
+          done <<< "$CONFIGS"
+          exit $status

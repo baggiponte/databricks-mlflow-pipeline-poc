@@ -7,6 +7,8 @@ import os
 
 import mlflow
 
+from config import ExperimentConfig
+
 EMB_DIM = 64
 N_FLAGS = 10
 MACRO = [f"macro_{i}" for i in range(8)]
@@ -21,12 +23,16 @@ def parse_args(extra: list[tuple[str, dict]] | None = None) -> argparse.Namespac
     p = argparse.ArgumentParser()
     for name in ["--catalog", "--schema", "--experiment", "--job-id", "--job-run-id", "--task-key"]:
         p.add_argument(name, required=True)
+    p.add_argument("--config", required=True, help="experiment YAML (see configs/experiments/)")
+    p.add_argument("--overrides", default="", help='e.g. "--model.lr 3e-4 --train.epochs 5"')
     p.add_argument("--git-commit", default="unknown")
     p.add_argument("--parent-run-id", default=None)
     for name, kw in extra or []:
         p.add_argument(name, **kw)
     args, _ = p.parse_known_args()
     args.fq = lambda t: f"{args.catalog}.{args.schema}.{t}"
+    args.cfg = ExperimentConfig.load(args.config, args.overrides)
+    print(f"[config] {args.config} overrides={args.overrides!r}\n{args.cfg.model_dump_json(indent=2)}")
     return args
 
 
@@ -79,9 +85,18 @@ def run_tags(args, **extra) -> dict:
         "mlflow.source.git.commit": args.git_commit,
         "git_commit": args.git_commit,
         "pipeline": "propensity_poc",
+        "experiment_config": args.cfg.name,
+        "config_path": args.config,
+        "config_overrides": args.overrides,
     }
     tags.update({k: str(v) for k, v in extra.items()})
     return tags
+
+
+def log_config(args) -> None:
+    """Resolved config (YAML + overrides) as artifact and flattened params, e.g. `train.epochs`."""
+    mlflow.log_dict(args.cfg.model_dump(), "config.yaml")
+    mlflow.log_params(args.cfg.flat())
 
 
 def delta_version(spark, table: str) -> int:

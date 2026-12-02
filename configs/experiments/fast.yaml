@@ -1,0 +1,12 @@
+# Quick smoke variant: vectorized features, smaller net, fewer epochs.
+# Keys omitted here fall back to the defaults in src/config.py.
+name: fast
+data:
+  slow_features: false
+model:
+  hidden_1: 64
+  hidden_2: 32
+  lr: 0.003
+train:
+  batch_size: 1024
+  epochs: 3

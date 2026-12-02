@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from common import FEATURE_COLS, TARGETS, log_delta_input, parse_args, run_tags, setup_mlflow, spark_session
+from common import FEATURE_COLS, TARGETS, log_config, log_delta_input, parse_args, run_tags, setup_mlflow, spark_session
 
 
 def main():
@@ -27,6 +27,7 @@ def main():
                           tags=run_tags(args, level="task", macro_run_id=args.macro_run_id,
                                         sub_run_id=args.sub_run_id),
                           log_system_metrics=True):
+        log_config(args)
         mlflow.log_params({"macro_run_id": args.macro_run_id, "sub_run_id": args.sub_run_id, "source": source,
                            "target": target})
         with mlflow.start_span("inference") as root:

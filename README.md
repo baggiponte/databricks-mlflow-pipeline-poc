@@ -51,11 +51,15 @@ flowchart LR
 |---|---|
 | [databricks.yml](databricks.yml) | bundle, variabili, target `free` |
 | [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) con dipendenze lette da `requirements/*.txt` via `-r ${workspace.file_path}/...`, parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
-| [requirements/](requirements) | `base.txt` (mlflow) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |
+| [configs/experiments/](configs/experiments) | configurazioni versionate degli esperimenti (`baseline.yaml`, `fast.yaml`), vedi [Configurazione degli esperimenti](#configurazione-degli-esperimenti) |
+| [src/config.py](src/config.py) | modelli pydantic della config (`data`, `model`, `train`) + caricamento YAML/override CLI con pydantic-settings |
+| [tests/](tests) | test pytest locali del caricamento config |
+| [.github/workflows/train-on-merge.yml](.github/workflows/train-on-merge.yml) | CI: deploy + run per ogni config cambiata su `main` (disabilitata finché non si configurano i secret) |
+| [requirements/](requirements) | `base.txt` (mlflow, pydantic-settings) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |
 | [resources/experiment.yml](resources/experiment.yml) | experiment MLflow |
 | [resources/dashboard.yml](resources/dashboard.yml) | dashboard AI/BI (`dataset_catalog`/`dataset_schema` iniettati dal bundle) |
 | [src/common.py](src/common.py) | args, setup MLflow, tag, lineage Delta, workaround serverless |
-| [src/build_dataset.py](src/build_dataset.py) | dati sintetici + step **volutamente lento** (`iterrows` + `df.loc`) attivabile con `slow_features` |
+| [src/build_dataset.py](src/build_dataset.py) | dati sintetici + step **volutamente lento** (`iterrows` + `df.loc`) attivabile con `data.slow_features` |
 | [src/train.py](src/train.py) | MLP torch (2 hidden + dropout), BCE, best epoch per mean PR-AUC su validation, Platt per categoria, soglia F1 per categoria, test |
 | [src/inference.py](src/inference.py) | carica i modelli per **run ID esplicito** (task values), scrive `scores` |
 | [src/collect_telemetry.py](src/collect_telemetry.py) | Jobs API + `mlflow.search_runs` + `mlflow.search_traces` → tabelle Delta per la dashboard |
@@ -68,17 +72,66 @@ flowchart LR
 git clone git@github.com:baggiponte/databricks-mlflow-pipeline-poc.git && cd databricks-mlflow-pipeline-poc
 databricks bundle validate -t free -p free
 databricks bundle deploy   -t free -p free
-databricks bundle run propensity_poc_training -t free -p free                              # con step lento
-databricks bundle run propensity_poc_training -t free -p free --params slow_features=false # "fix" applicato
+databricks bundle run propensity_poc_training -t free -p free   # configs/experiments/baseline.yaml (step lento)
+databricks bundle run propensity_poc_training -t free -p free \
+  --params 'overrides=--data.slow_features false'                # "fix" applicato
 databricks bundle summary  -t free -p free   # URL di job, experiment, dashboard
 
 # setup locale per gli script (una volta)
-uv venv -p 3.12 .venv && uv pip install -p .venv "mlflow-skinny[databricks]>=3.5,<4" pandas tabulate
+uv venv -p 3.12 .venv && uv pip install -p .venv "mlflow-skinny[databricks]>=3.5,<4" pandas tabulate "pydantic-settings[yaml]" pytest
+.venv/bin/python -m pytest -q tests   # test della config
 ```
+
+## Configurazione degli esperimenti
+
+Gli iperparametri non sono nel codice né nel pacchetto: ogni esperimento è un file YAML versionato in
+[configs/experiments/](configs/experiments), validato dai modelli pydantic in [src/config.py](src/config.py)
+(sezioni `data`, `model`, `train`; chiavi sconosciute → errore, `extra="forbid"`). Niente OmegaConf/Hydra:
+solo `pydantic-settings` (`YamlConfigSettingsSource` + parsing CLI con flag annidati `--sezione.campo`).
+
+**Precedenza**: override CLI > file YAML > default dei modelli. Le chiavi omesse nel YAML (es. `model.dropout`
+in `fast.yaml`) prendono il default.
+
+Il job ha due parametri: `config` (path relativo alla root del bundle, default
+`configs/experiments/baseline.yaml`) e `overrides` (stringa, default vuota). Ogni task riceve
+`--config=${workspace.file_path}/{{job.parameters.config}}` e `--overrides={{job.parameters.overrides}}`;
+lo script divide gli override con `shlex` e li passa a pydantic-settings, quindi tutti i task caricano la stessa
+config risolta. Catalog, schema, experiment MLflow e git commit restano parametri derivati dal bundle
+(dipendono dal target di deploy, non dall'esperimento).
+
+Ogni run MLflow (padre e task) registra la config risolta come artefatto `config.yaml`, i parametri appiattiti
+(`train.epochs`, `model.lr`, …) e i tag `experiment_config`, `config_path`, `config_overrides`, `git_commit`.
+
+### a) In locale
+
+```bash
+databricks bundle deploy -t free -p free
+databricks bundle run propensity_poc_training -t free -p free \
+  --params 'config=configs/experiments/fast.yaml,overrides=--model.lr 3e-4 --train.epochs 5'
+```
+
+`--params` separa le coppie con la virgola: gli override non possono contenerne (per valori con virgole usare
+`--json '{"job_parameters": {...}}'`). I booleani si passano come `--data.slow_features false`.
+
+### b) In CI
+
+Una PR aggiunge/modifica solo `configs/experiments/<nuovo>.yaml` (più codice se serve). Al merge su `main`,
+[train-on-merge.yml](.github/workflows/train-on-merge.yml) trova i YAML aggiunti/modificati nel push, fa
+`databricks bundle deploy` e poi `databricks bundle run ... --params config=<file>` per ognuno (anche lanciabile a
+mano con `workflow_dispatch`). È **disabilitato** finché non si impostano la variabile di repo
+`DATABRICKS_CI_ENABLED=true` e i secret `DATABRICKS_HOST` + `DATABRICKS_TOKEN` (oppure `DATABRICKS_CLIENT_ID`/
+`DATABRICKS_CLIENT_SECRET` di un service principal OAuth); non è stato ancora eseguito.
+
+### Verifica su Free Edition (2 dicembre 2026)
+
+| Job run | config | overrides | esito | durata | train.epochs / model.lr in MLflow |
+|---|---|---|---|---:|---|
+| [695180794477182](https://dbc-06c4ea3d-2f02.cloud.databricks.com/jobs/439721275373246/runs/695180794477182) | baseline.yaml | – | SUCCESS | 300 s | 8 / 0.001 |
+| [15553924264037](https://dbc-06c4ea3d-2f02.cloud.databricks.com/jobs/439721275373246/runs/15553924264037) | fast.yaml | `--train.epochs 2 --model.lr 3e-4` | SUCCESS | 241 s | 2 / 0.0003 (`batch_size` 1024 dal YAML) |
 
 ## Loop per coding agent
 
-1. **Modifica** codice in `src/` (o parametri in `resources/job.yml`).
+1. **Modifica** codice in `src/` (o iperparametri in `configs/experiments/*.yaml` / `--params overrides=...`).
 2. **Deploy + run** (bloccante, ritorna l'esito e l'URL):
    `databricks bundle deploy -t free -p free && databricks bundle run propensity_poc_training -t free -p free`
 3. **Leggi tempi, metriche e span** dell'ultimo run:

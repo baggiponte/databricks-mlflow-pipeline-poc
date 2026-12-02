@@ -12,9 +12,6 @@ variables:
   warehouse_id:
     description: SQL warehouse used by the AI/BI dashboard
     default: 6772d8c4dd613188
-  slow_features:
-    description: Use the deliberately naive python loop in feature building (bottleneck demo)
-    default: "true"
 
 targets:
   free:

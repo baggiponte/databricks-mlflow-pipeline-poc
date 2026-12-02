@@ -10,8 +10,11 @@ resources:
           default: ${var.schema}
         - name: experiment
           default: ${resources.experiments.propensity_poc.name}
-        - name: slow_features
-          default: ${var.slow_features}
+        # Experiment config: YAML path relative to the bundle root + optional CLI-style overrides.
+        - name: config
+          default: configs/experiments/baseline.yaml
+        - name: overrides
+          default: ""
         - name: git_commit
           default: ${bundle.git.commit}
 
@@ -37,10 +40,11 @@ resources:
               - --schema={{job.parameters.schema}}
               - --experiment={{job.parameters.experiment}}
               - --git-commit={{job.parameters.git_commit}}
+              - --config=${workspace.file_path}/{{job.parameters.config}}
+              - --overrides={{job.parameters.overrides}}
               - --job-id={{job.id}}
               - --job-run-id={{job.run_id}}
               - --task-key={{task.name}}
-              - --slow-features={{job.parameters.slow_features}}
 
         - task_key: train_macro
           depends_on: [{task_key: build_dataset}]
@@ -52,6 +56,8 @@ resources:
               - --schema={{job.parameters.schema}}
               - --experiment={{job.parameters.experiment}}
               - --git-commit={{job.parameters.git_commit}}
+              - --config=${workspace.file_path}/{{job.parameters.config}}
+              - --overrides={{job.parameters.overrides}}
               - --job-id={{job.id}}
               - --job-run-id={{job.run_id}}
               - --task-key={{task.name}}
@@ -68,6 +74,8 @@ resources:
               - --schema={{job.parameters.schema}}
               - --experiment={{job.parameters.experiment}}
               - --git-commit={{job.parameters.git_commit}}
+              - --config=${workspace.file_path}/{{job.parameters.config}}
+              - --overrides={{job.parameters.overrides}}
               - --job-id={{job.id}}
               - --job-run-id={{job.run_id}}
               - --task-key={{task.name}}
@@ -84,6 +92,8 @@ resources:
               - --schema={{job.parameters.schema}}
               - --experiment={{job.parameters.experiment}}
               - --git-commit={{job.parameters.git_commit}}
+              - --config=${workspace.file_path}/{{job.parameters.config}}
+              - --overrides={{job.parameters.overrides}}
               - --job-id={{job.id}}
               - --job-run-id={{job.run_id}}
               - --task-key={{task.name}}
@@ -101,6 +111,8 @@ resources:
               - --schema={{job.parameters.schema}}
               - --experiment={{job.parameters.experiment}}
               - --git-commit={{job.parameters.git_commit}}
+              - --config=${workspace.file_path}/{{job.parameters.config}}
+              - --overrides={{job.parameters.overrides}}
               - --job-id={{job.id}}
               - --job-run-id={{job.run_id}}
               - --task-key={{task.name}}
