@@ -53,6 +53,7 @@ flowchart LR
 | [resources/job.yml](resources/job.yml) | job multi-task, 2 environment serverless (`default`, `torch`) con dipendenze lette da `requirements/*.txt` via `-r ${workspace.file_path}/...`, parametri dinamici (`{{job.run_id}}`, `{{tasks.X.values.Y}}`) |
 | [configs/experiments/](configs/experiments) | configurazioni versionate degli esperimenti (`baseline.yaml`, `fast.yaml`), vedi [Configurazione degli esperimenti](#configurazione-degli-esperimenti) |
 | [src/config.py](src/config.py) | modelli pydantic della config (`data`, `model`, `train`) + caricamento YAML/override CLI con pydantic-settings |
+| [pyproject.toml](pyproject.toml), [uv.lock](uv.lock) | ambiente locale uv (test, ruff, diagnostica) bloccato; non è un package. Le dipendenze runtime ricalcano `requirements/base.txt`, che resta la fonte per il serverless |
 | [tests/](tests) | test pytest locali del caricamento config |
 | [.github/workflows/train-on-merge.yml](.github/workflows/train-on-merge.yml) | CI: deploy + run per ogni config cambiata su `main` (disabilitata finché non si configurano i secret) |
 | [requirements/](requirements) | `base.txt` (mlflow, pydantic-settings) e `train.txt` (`-r base.txt` + torch): dipendenze degli environment serverless, senza build di wheel |
@@ -77,9 +78,10 @@ databricks bundle run propensity_poc_training -t free -p free \
   --params 'overrides=--data.slow_features false'                # "fix" applicato
 databricks bundle summary  -t free -p free   # URL di job, experiment, dashboard
 
-# setup locale per gli script (una volta)
-uv venv -p 3.12 .venv && uv pip install -p .venv "mlflow-skinny[databricks]>=3.5,<4" pandas tabulate "pydantic-settings[yaml]" pytest
-.venv/bin/python -m pytest -q tests   # test della config
+# ambiente locale (Python 3.12 come serverless env 6, versioni bloccate in uv.lock)
+uv sync
+uv run pytest            # test della config
+uv run ruff format .     # formattazione
 ```
 
 ## Configurazione degli esperimenti
@@ -135,9 +137,9 @@ mano con `workflow_dispatch`). È **disabilitato** finché non si impostano la v
 2. **Deploy + run** (bloccante, ritorna l'esito e l'URL):
    `databricks bundle deploy -t free -p free && databricks bundle run propensity_poc_training -t free -p free`
 3. **Leggi tempi, metriche e span** dell'ultimo run:
-   `DATABRICKS_CONFIG_PROFILE=free .venv/bin/python scripts/agent_report.py`
+   `DATABRICKS_CONFIG_PROFILE=free uv run scripts/agent_report.py`
 4. **Confronta** con un run baseline (diff per span, ordinato per |delta|):
-   `DATABRICKS_CONFIG_PROFILE=free .venv/bin/python scripts/agent_report.py --run-id <nuovo> --compare <baseline>`
+   `DATABRICKS_CONFIG_PROFILE=free uv run scripts/agent_report.py --run-id <nuovo> --compare <baseline>`
 5. **Verifica che la qualità non cambi** (stesse `test_mean_pr_auc`/`test_macro_f1` nella tabella *MLflow runs*), poi commit.
 
 Comandi grezzi utili:
