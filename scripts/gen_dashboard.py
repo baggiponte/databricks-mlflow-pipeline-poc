@@ -42,8 +42,16 @@ def widget(name, dataset, fields, spec, pos, disaggregated=False):
     return {
         "widget": {
             "name": name,
-            "queries": [{"name": "main_query", "query": {"datasetName": dataset, "fields": fields,
-                                                         "disaggregated": disaggregated}}],
+            "queries": [
+                {
+                    "name": "main_query",
+                    "query": {
+                        "datasetName": dataset,
+                        "fields": fields,
+                        "disaggregated": disaggregated,
+                    },
+                }
+            ],
             "spec": spec,
         },
         "position": pos,
@@ -55,65 +63,156 @@ def enc(field_name, kind, title):
 
 
 def text(name, lines, pos):
-    return {"widget": {"name": name, "multilineTextboxSpec": {"lines": lines}}, "position": pos}
+    return {
+        "widget": {"name": name, "multilineTextboxSpec": {"lines": lines}},
+        "position": pos,
+    }
 
 
 layout = [
-    text("title", [
-        "# Propensity PoC — control panel\n",
-        "Durate dei task del job (Jobs API), durate degli step (span MLflow Tracing) e metriche MLflow. ",
-        "Sorgente: tabelle Delta `task_timings`, `step_timings`, `run_metrics` scritte dal task `collect_telemetry`.",
-    ], {"x": 0, "y": 0, "width": 4, "height": 2}),
-    widget("kpi_runs", "runs_kpi", [field("runs", "SUM(`runs`)")],
-           {"version": 2, "widgetType": "counter",
-            "encodings": {"value": {"fieldName": "runs", "displayName": "Job runs riusciti"}},
-            "frame": {"showTitle": True, "title": "Job runs"}},
-           {"x": 4, "y": 0, "width": 1, "height": 2}),
-    widget("kpi_wall", "runs_kpi", [field("avg_critical_path_s", "AVG(`avg_critical_path_s`)")],
-           {"version": 2, "widgetType": "counter",
-            "encodings": {"value": {"fieldName": "avg_critical_path_s", "displayName": "s"}},
-            "frame": {"showTitle": True, "title": "Durata media run (s)"}},
-           {"x": 5, "y": 0, "width": 1, "height": 2}),
-    widget("task_durations", "task_timings",
-           [field("job_run_id", "`job_run_id`"), field("task_key", "`task_key`"),
-            field("sum(wall_s)", "SUM(`wall_s`)")],
-           {"version": 3, "widgetType": "bar",
-            "encodings": {"x": enc("job_run_id", "categorical", "Job run"),
-                          "y": enc("sum(wall_s)", "quantitative", "Durata task (s)"),
-                          "color": enc("task_key", "categorical", "Task")},
-            "frame": {"showTitle": True, "title": "Durata per task, per job run (stacked)"}},
-           {"x": 0, "y": 2, "width": 3, "height": 7}),
-    widget("last_run_steps", "step_timings_last",
-           [field("step", "`step`"), field("sum(duration_s)", "SUM(`duration_s`)")],
-           {"version": 3, "widgetType": "bar",
-            "encodings": {"y": {**enc("step", "categorical", "Step (task / span)"), "sort": {"by": "x-reversed"}},
-                          "x": enc("sum(duration_s)", "quantitative", "Durata (s)")},
-            "frame": {"showTitle": True, "title": "Ultimo run: durata degli step (span MLflow)"}},
-           {"x": 3, "y": 2, "width": 3, "height": 11}),
-    widget("step_trend", "step_timings",
-           [field("run_start", "`run_start`"), field("step", "`step`"),
-            field("sum(duration_s)", "SUM(`duration_s`)")],
-           {"version": 3, "widgetType": "line",
-            "encodings": {"x": enc("run_start", "temporal", "Avvio run"),
-                          "y": enc("sum(duration_s)", "quantitative", "Durata (s)"),
-                          "color": enc("step", "categorical", "Step")},
-            "frame": {"showTitle": True, "title": "Trend durata step tra i run"}},
-           {"x": 0, "y": 9, "width": 3, "height": 7}),
-    widget("quality_trend", "quality",
-           [field("run_start", "`run_start`"), field("series", "`series`"), field("avg(value)", "AVG(`value`)")],
-           {"version": 3, "widgetType": "line",
-            "encodings": {"x": enc("run_start", "temporal", "Avvio run"),
-                          "y": enc("avg(value)", "quantitative", "Valore"),
-                          "color": enc("series", "categorical", "Metrica")},
-            "frame": {"showTitle": True, "title": "Metriche MLflow (PR-AUC / F1) tra i run"}},
-           {"x": 3, "y": 13, "width": 3, "height": 7}),
+    text(
+        "title",
+        [
+            "# Propensity PoC — control panel\n",
+            "Durate dei task del job (Jobs API), durate degli step (span MLflow Tracing) e metriche MLflow. ",
+            "Sorgente: tabelle Delta `task_timings`, `step_timings`, `run_metrics` scritte dal task `collect_telemetry`.",
+        ],
+        {"x": 0, "y": 0, "width": 4, "height": 2},
+    ),
+    widget(
+        "kpi_runs",
+        "runs_kpi",
+        [field("runs", "SUM(`runs`)")],
+        {
+            "version": 2,
+            "widgetType": "counter",
+            "encodings": {
+                "value": {"fieldName": "runs", "displayName": "Job runs riusciti"}
+            },
+            "frame": {"showTitle": True, "title": "Job runs"},
+        },
+        {"x": 4, "y": 0, "width": 1, "height": 2},
+    ),
+    widget(
+        "kpi_wall",
+        "runs_kpi",
+        [field("avg_critical_path_s", "AVG(`avg_critical_path_s`)")],
+        {
+            "version": 2,
+            "widgetType": "counter",
+            "encodings": {
+                "value": {"fieldName": "avg_critical_path_s", "displayName": "s"}
+            },
+            "frame": {"showTitle": True, "title": "Durata media run (s)"},
+        },
+        {"x": 5, "y": 0, "width": 1, "height": 2},
+    ),
+    widget(
+        "task_durations",
+        "task_timings",
+        [
+            field("job_run_id", "`job_run_id`"),
+            field("task_key", "`task_key`"),
+            field("sum(wall_s)", "SUM(`wall_s`)"),
+        ],
+        {
+            "version": 3,
+            "widgetType": "bar",
+            "encodings": {
+                "x": enc("job_run_id", "categorical", "Job run"),
+                "y": enc("sum(wall_s)", "quantitative", "Durata task (s)"),
+                "color": enc("task_key", "categorical", "Task"),
+            },
+            "frame": {
+                "showTitle": True,
+                "title": "Durata per task, per job run (stacked)",
+            },
+        },
+        {"x": 0, "y": 2, "width": 3, "height": 7},
+    ),
+    widget(
+        "last_run_steps",
+        "step_timings_last",
+        [field("step", "`step`"), field("sum(duration_s)", "SUM(`duration_s`)")],
+        {
+            "version": 3,
+            "widgetType": "bar",
+            "encodings": {
+                "y": {
+                    **enc("step", "categorical", "Step (task / span)"),
+                    "sort": {"by": "x-reversed"},
+                },
+                "x": enc("sum(duration_s)", "quantitative", "Durata (s)"),
+            },
+            "frame": {
+                "showTitle": True,
+                "title": "Ultimo run: durata degli step (span MLflow)",
+            },
+        },
+        {"x": 3, "y": 2, "width": 3, "height": 11},
+    ),
+    widget(
+        "step_trend",
+        "step_timings",
+        [
+            field("run_start", "`run_start`"),
+            field("step", "`step`"),
+            field("sum(duration_s)", "SUM(`duration_s`)"),
+        ],
+        {
+            "version": 3,
+            "widgetType": "line",
+            "encodings": {
+                "x": enc("run_start", "temporal", "Avvio run"),
+                "y": enc("sum(duration_s)", "quantitative", "Durata (s)"),
+                "color": enc("step", "categorical", "Step"),
+            },
+            "frame": {"showTitle": True, "title": "Trend durata step tra i run"},
+        },
+        {"x": 0, "y": 9, "width": 3, "height": 7},
+    ),
+    widget(
+        "quality_trend",
+        "quality",
+        [
+            field("run_start", "`run_start`"),
+            field("series", "`series`"),
+            field("avg(value)", "AVG(`value`)"),
+        ],
+        {
+            "version": 3,
+            "widgetType": "line",
+            "encodings": {
+                "x": enc("run_start", "temporal", "Avvio run"),
+                "y": enc("avg(value)", "quantitative", "Valore"),
+                "color": enc("series", "categorical", "Metrica"),
+            },
+            "frame": {
+                "showTitle": True,
+                "title": "Metriche MLflow (PR-AUC / F1) tra i run",
+            },
+        },
+        {"x": 3, "y": 13, "width": 3, "height": 7},
+    ),
 ]
 
 dashboard = {
-    "datasets": [{"name": k, "displayName": k, "queryLines": [l.strip() + "\n" for l in v.strip().splitlines()]}
-                 for k, v in DATASETS.items()],
-    "pages": [{"name": "control_panel", "displayName": "Control panel", "layout": layout,
-               "pageType": "PAGE_TYPE_CANVAS"}],
+    "datasets": [
+        {
+            "name": k,
+            "displayName": k,
+            "queryLines": [l.strip() + "\n" for l in v.strip().splitlines()],
+        }
+        for k, v in DATASETS.items()
+    ],
+    "pages": [
+        {
+            "name": "control_panel",
+            "displayName": "Control panel",
+            "layout": layout,
+            "pageType": "PAGE_TYPE_CANVAS",
+        }
+    ],
 }
 
 out = Path(__file__).resolve().parents[1] / "dashboards" / "control_panel.lvdash.json"

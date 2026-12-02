@@ -17,14 +17,21 @@ def test_yaml_only():
 
 
 def test_baseline_matches_defaults():
-    assert ExperimentConfig.load(ROOT / "configs/experiments/baseline.yaml") == ExperimentConfig.load()
+    assert (
+        ExperimentConfig.load(ROOT / "configs/experiments/baseline.yaml")
+        == ExperimentConfig.load()
+    )
 
 
 def test_cli_overrides_nested_fields_over_yaml():
-    cfg = ExperimentConfig.load(ROOT / "configs/experiments/fast.yaml",
-                                "--train.epochs 2 --model.lr 3e-4 --data.slow_features true")
+    cfg = ExperimentConfig.load(
+        ROOT / "configs/experiments/fast.yaml",
+        "--train.epochs 2 --model.lr 3e-4 --data.slow_features true",
+    )
     assert (cfg.train.epochs, cfg.model.lr, cfg.data.slow_features) == (2, 3e-4, True)
-    assert cfg.train.batch_size == 1024  # sibling keys from the YAML survive the override
+    assert (
+        cfg.train.batch_size == 1024
+    )  # sibling keys from the YAML survive the override
     assert cfg.flat()["train.epochs"] == 2
 
 

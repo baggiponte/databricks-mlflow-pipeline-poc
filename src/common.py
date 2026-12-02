@@ -14,17 +14,30 @@ N_FLAGS = 10
 MACRO = [f"macro_{i}" for i in range(8)]
 SUB = [f"sub_{i}" for i in range(6)]
 TARGETS = {"macro": MACRO, "sub": SUB}
-FEATURE_COLS = [f"emb_{i}" for i in range(EMB_DIM)] + ["month_sin", "month_cos"] + [
-    f"owns_p{i}" for i in range(N_FLAGS)
-]
+FEATURE_COLS = (
+    [f"emb_{i}" for i in range(EMB_DIM)]
+    + ["month_sin", "month_cos"]
+    + [f"owns_p{i}" for i in range(N_FLAGS)]
+)
 
 
 def parse_args(extra: list[tuple[str, dict]] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    for name in ["--catalog", "--schema", "--experiment", "--job-id", "--job-run-id", "--task-key"]:
+    for name in [
+        "--catalog",
+        "--schema",
+        "--experiment",
+        "--job-id",
+        "--job-run-id",
+        "--task-key",
+    ]:
         p.add_argument(name, required=True)
-    p.add_argument("--config", required=True, help="experiment YAML (see configs/experiments/)")
-    p.add_argument("--overrides", default="", help='e.g. "--model.lr 3e-4 --train.epochs 5"')
+    p.add_argument(
+        "--config", required=True, help="experiment YAML (see configs/experiments/)"
+    )
+    p.add_argument(
+        "--overrides", default="", help='e.g. "--model.lr 3e-4 --train.epochs 5"'
+    )
     p.add_argument("--git-commit", default="unknown")
     p.add_argument("--parent-run-id", default=None)
     for name, kw in extra or []:
@@ -32,7 +45,9 @@ def parse_args(extra: list[tuple[str, dict]] | None = None) -> argparse.Namespac
     args, _ = p.parse_known_args()
     args.fq = lambda t: f"{args.catalog}.{args.schema}.{t}"
     args.cfg = ExperimentConfig.load(args.config, args.overrides)
-    print(f"[config] {args.config} overrides={args.overrides!r}\n{args.cfg.model_dump_json(indent=2)}")
+    print(
+        f"[config] {args.config} overrides={args.overrides!r}\n{args.cfg.model_dump_json(indent=2)}"
+    )
     return args
 
 
@@ -107,7 +122,9 @@ def log_delta_input(spark, table: str, context: str) -> None:
     """Dataset lineage: register the Delta table (name + version) as a run input."""
     version = delta_version(spark, table)
     try:
-        ds = mlflow.data.load_delta(table_name=table, version=version, name=table.split(".")[-1])
+        ds = mlflow.data.load_delta(
+            table_name=table, version=version, name=table.split(".")[-1]
+        )
         mlflow.log_input(ds, context=context)
     except Exception as e:  # keep the pipeline running even if lineage capture fails
         print(f"[lineage] load_delta failed for {table}: {e!r}")

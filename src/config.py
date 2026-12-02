@@ -11,7 +11,12 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
-from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict, YamlConfigSettingsSource
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    YamlConfigSettingsSource,
+)
 
 
 class Section(BaseModel):
@@ -46,16 +51,24 @@ class ExperimentConfig(BaseSettings):
     train: TrainConfig = TrainConfig()
 
     @classmethod
-    def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings: PydanticBaseSettingsSource,
-                                   **_: PydanticBaseSettingsSource) -> tuple[PydanticBaseSettingsSource, ...]:
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        **_: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
         # Only explicit inputs: no env vars / dotenv leaking into an experiment.
         return (init_settings,)
 
     @classmethod
-    def load(cls, path: str | Path | None = None, overrides: str | Sequence[str] = ()) -> ExperimentConfig:
+    def load(
+        cls, path: str | Path | None = None, overrides: str | Sequence[str] = ()
+    ) -> ExperimentConfig:
         """`overrides` is either argv-style tokens or a single shell-like string (split with shlex)."""
         args = shlex.split(overrides) if isinstance(overrides, str) else list(overrides)
-        file_values: dict[str, Any] = YamlConfigSettingsSource(cls, yaml_file=path)() if path else {}
+        file_values: dict[str, Any] = (
+            YamlConfigSettingsSource(cls, yaml_file=path)() if path else {}
+        )
         # The CLI source is prepended by pydantic-settings, so it wins over the YAML values passed as init kwargs.
         return cls(**file_values, _cli_parse_args=args)
 
