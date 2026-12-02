@@ -1,10 +1,12 @@
 """Step 1: build synthetic monthly customer snapshots and split by month cohort into Delta tables."""
 
 import math
+import inspect
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
+sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
 
 import mlflow
 import numpy as np
@@ -20,12 +22,11 @@ SPLITS = {"train": MONTHS[:6], "validation": MONTHS[6:7], "test": MONTHS[7:8], "
 
 def month_encoding_naive(df: pd.DataFrame) -> pd.DataFrame:
     """Deliberately slow: row-by-row iterrows (the bottleneck the agent should find)."""
-    sin, cos = [], []
-    for _, row in df.iterrows():
+    df["month_sin"], df["month_cos"] = 0.0, 0.0
+    for idx, row in df.iterrows():
         m = int(row["month_num"])
-        sin.append(math.sin(2 * math.pi * m / 12))
-        cos.append(math.cos(2 * math.pi * m / 12))
-    df["month_sin"], df["month_cos"] = sin, cos
+        df.loc[idx, "month_sin"] = math.sin(2 * math.pi * m / 12)
+        df.loc[idx, "month_cos"] = math.cos(2 * math.pi * m / 12)
     return df
 
 

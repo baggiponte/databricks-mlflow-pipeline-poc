@@ -1,10 +1,12 @@
 """Step 2: train a multilabel MLP (macro or sub targets), calibrate, pick thresholds, evaluate."""
 
 import copy
+import inspect
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# serverless runs scripts via exec(): __file__ is undefined, the code object's filename is not
+sys.path.insert(0, os.path.dirname(inspect.currentframe().f_code.co_filename))
 
 import mlflow
 import numpy as np

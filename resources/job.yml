@@ -21,6 +21,14 @@ resources:
             environment_version: "6"
             dependencies:
               - mlflow>=3.5,<4
+        # torch is NOT preinstalled on serverless CPU env 6. Free Edition serverless runs on aarch64,
+        # where PyPI torch wheels are CPU-only (~100MB). Env-marker / x86 CPU-wheel URLs are rejected.
+        - environment_key: torch
+          spec:
+            environment_version: "6"
+            dependencies:
+              - mlflow>=3.5,<4
+              - torch==2.8.0
 
       tasks:
         - task_key: build_dataset
@@ -39,7 +47,7 @@ resources:
 
         - task_key: train_macro
           depends_on: [{task_key: build_dataset}]
-          environment_key: default
+          environment_key: torch
           spark_python_task:
             python_file: ../src/train.py
             parameters:
@@ -55,7 +63,7 @@ resources:
 
         - task_key: train_sub
           depends_on: [{task_key: build_dataset}]
-          environment_key: default
+          environment_key: torch
           spark_python_task:
             python_file: ../src/train.py
             parameters:
@@ -71,7 +79,7 @@ resources:
 
         - task_key: inference
           depends_on: [{task_key: train_macro}, {task_key: train_sub}]
-          environment_key: default
+          environment_key: torch
           spark_python_task:
             python_file: ../src/inference.py
             parameters:

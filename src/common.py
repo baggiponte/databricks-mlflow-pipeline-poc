@@ -42,7 +42,28 @@ def dbutils():
     return _dbutils
 
 
+def _patch_mlflow_tmp_dir() -> None:
+    """Serverless: mlflow sometimes picks /tmp/repl_tmp_data/<repl> which is not writable -> log_model fails."""
+    import mlflow.utils.file_utils as fu
+
+    original = fu._get_tmp_dir
+
+    def safe_tmp_dir():
+        d = original()
+        try:
+            if d:
+                os.makedirs(d, exist_ok=True)
+            return d
+        except OSError:
+            return None
+
+    fu._get_tmp_dir = safe_tmp_dir
+
+
 def setup_mlflow(args) -> None:
+    # Export spans synchronously: with async export the job process can exit before traces are uploaded.
+    os.environ["MLFLOW_ENABLE_ASYNC_TRACE_LOGGING"] = "false"
+    _patch_mlflow_tmp_dir()
     mlflow.set_tracking_uri("databricks")
     mlflow.set_registry_uri("databricks-uc")
     mlflow.set_experiment(args.experiment)
