@@ -14,7 +14,7 @@ dependencies = [
 [project.optional-dependencies]
 # torch is NOT preinstalled on serverless CPU env 6. Free Edition serverless runs on aarch64,
 # where PyPI torch wheels are CPU-only (~100MB). Env-marker / x86 CPU-wheel URLs are rejected.
-train = ["torch==2.8.0"]
+train = ["torch==2.13.0"]
 
 # Entry points used by the python_wheel_task of each job task.
 [project.scripts]
